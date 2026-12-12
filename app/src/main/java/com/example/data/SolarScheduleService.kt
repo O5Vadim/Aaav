@@ -114,11 +114,15 @@ class SolarScheduleService(private val context: Context) {
         return withContext(Dispatchers.IO) {
             var connection: HttpURLConnection? = null
             try {
+                val localDateStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+                    timeZone = TimeZone.getDefault()
+                }.format(Calendar.getInstance().time)
                 val urlStr = String.format(
                     Locale.US,
-                    "https://api.sunrise-sunset.org/json?lat=%.6f&lng=%.6f&formatted=0",
+                    "https://api.sunrise-sunset.org/json?lat=%.6f&lng=%.6f&date=%s&formatted=0",
                     latitude,
                     longitude,
+                    localDateStr,
                 )
                 connection = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
@@ -144,12 +148,18 @@ class SolarScheduleService(private val context: Context) {
                     ?: return@withContext Result.failure(IllegalStateException("Не удалось разобрать время восхода"))
                 val sunsetMin = parseIsoUtcToLocalMinutes(results.getString("sunset"))
                     ?: return@withContext Result.failure(IllegalStateException("Не удалось разобрать время заката"))
-                val duskMin = parseIsoUtcToLocalMinutes(results.optString("civil_twilight_end"))
+                val civilDuskMin = parseIsoUtcToLocalMinutes(results.optString("civil_twilight_end"))
+                val nauticalDuskMin = parseIsoUtcToLocalMinutes(results.optString("nautical_twilight_end"))
 
-                val morningStart = dawnMin ?: (sunriseMin - 30).coerceAtLeast(0)
-                val dayStart = (sunriseMin + 90).coerceIn(0, 1439)
-                val eveningStart = (sunsetMin - 60).coerceIn(0, 1439)
-                val nightStart = duskMin ?: (sunsetMin + 30).coerceIn(0, 1439)
+                // Natural wallpaper transition points:
+                // - Morning starts at civil dawn (or 30 min before sunrise)
+                // - Day starts 45 min after sunrise (when daylight is clearly established)
+                // - Evening starts 30 min before sunset (golden hour, not mid-afternoon)
+                // - Night starts at nautical dusk (when the sky actually turns dark)
+                val morningStart = (dawnMin ?: (sunriseMin - 30)).coerceIn(0, 1439)
+                val dayStart = (sunriseMin + 45).coerceIn(0, 1439)
+                val eveningStart = (sunsetMin - 30).coerceIn(0, 1439)
+                val nightStart = (nauticalDuskMin ?: civilDuskMin?.plus(30) ?: (sunsetMin + 60)).coerceIn(0, 1439)
 
                 val schedule = PeriodSchedule(
                     morningStartMin = morningStart,
@@ -158,7 +168,9 @@ class SolarScheduleService(private val context: Context) {
                     nightStartMin = nightStart,
                 )
 
-                val summary = "GPS: ${"%.2f".format(Locale.US, latitude)}, ${"%.2f".format(Locale.US, longitude)} • " +
+                val tz = TimeZone.getDefault()
+                val tzLabel = tz.getDisplayName(tz.inDaylightTime(Calendar.getInstance().time), TimeZone.SHORT, Locale.getDefault())
+                val summary = "GPS: ${"%.2f".format(Locale.US, latitude)}, ${"%.2f".format(Locale.US, longitude)} ($tzLabel) • " +
                     "Восход ${PeriodSchedule.formatTime(sunriseMin)}, закат ${PeriodSchedule.formatTime(sunsetMin)}"
 
                 Result.success(
@@ -180,17 +192,19 @@ class SolarScheduleService(private val context: Context) {
 
     private fun parseIsoUtcToLocalMinutes(isoString: String?): Int? {
         if (isoString.isNullOrBlank()) return null
-        val cleaned = isoString.replace("+00:00", "Z")
+        val normalized = if (isoString.endsWith("Z")) {
+            isoString.dropLast(1) + "+00:00"
+        } else {
+            isoString
+        }
         val patterns = listOf(
-            "yyyy-MM-dd'T'HH:mm:ss'Z'",
-            "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+            "yyyy-MM-dd'T'HH:mm:ssXXX",
+            "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
         )
         for (pattern in patterns) {
             try {
-                val parser = SimpleDateFormat(pattern, Locale.US).apply {
-                    timeZone = TimeZone.getTimeZone("UTC")
-                }
-                val date = parser.parse(cleaned) ?: continue
+                val parser = SimpleDateFormat(pattern, Locale.US)
+                val date = parser.parse(normalized) ?: continue
                 val localCal = Calendar.getInstance(TimeZone.getDefault()).apply {
                     time = date
                 }
