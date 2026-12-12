@@ -65,11 +65,12 @@ data class ChronoWallUiState(
         get() = aiVariants.firstOrNull { it.id == selectedVariantId && it.bitmap != null }
 
     fun bitmapForHour(hourFloat: Float): Pair<TimePeriod, Bitmap?> {
-        val hour = hourFloat.toInt().coerceIn(0, 23)
-        val minute = ((hourFloat - hour) * 60f).toInt().coerceIn(0, 59)
+        val totalMin = kotlin.math.round(hourFloat * 60f).toInt().coerceIn(0, 24 * 60 - 1)
+        val hour = totalMin / 60
+        val minute = totalMin % 60
         val period = schedule.periodAt(hour, minute)
         wallpapersByPeriod[period]?.let { return period to it }
-        return TimePeriod.DAY to wallpapersByPeriod[TimePeriod.DAY]
+        return period to wallpapersByPeriod[TimePeriod.DAY]
     }
 }
 
@@ -528,8 +529,9 @@ class ChronoWallViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             val cal = Calendar.getInstance()
             val currentHour = cal.get(Calendar.HOUR_OF_DAY)
+            val currentMinute = cal.get(Calendar.MINUTE)
             val result = withContext(Dispatchers.IO) {
-                val (_, bmp) = storage.resolveWallpaperForHour(currentHour)
+                val (_, bmp) = storage.resolveWallpaperForHour(currentHour, currentMinute)
                 storage.applySystemWallpaper(bmp, target)
             }
 

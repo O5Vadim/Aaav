@@ -166,8 +166,8 @@ fun HomeScreen(
                     .height(290.dp)
                     .clip(RoundedCornerShape(28.dp))
                     .border(
-                        width = 1.dp,
-                        color = Color.White.copy(alpha = 0.14f),
+                        width = 1.5.dp,
+                        color = uiState.targetGenerationPeriod.accent.copy(alpha = 0.55f),
                         shape = RoundedCornerShape(28.dp),
                     )
                     .clickable { onPreviewClick() }
@@ -283,13 +283,13 @@ fun HomeScreen(
                         letterSpacing = (-1).sp,
                     )
                     Text(
-                        text = if (uiState.configuredPeriods.size == 1) {
-                            "Сейчас доступна только дневная сцена. Создайте с ИИ утро, вечер или ночь."
+                        text = if (uiState.targetGenerationPeriod in uiState.configuredPeriods) {
+                            "Выбрано: «${uiState.targetGenerationPeriod.titleRu}» (готово). Нажмите для предпросмотра."
                         } else {
-                            "Нажмите, чтобы посмотреть смену обоев по часам."
+                            "Выбрано: «${uiState.targetGenerationPeriod.titleRu}» (пока без фото). Создайте с ИИ или выберите своё."
                         },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.88f),
+                        color = Color.White.copy(alpha = 0.90f),
                     )
                 }
             }

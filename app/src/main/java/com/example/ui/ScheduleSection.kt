@@ -232,6 +232,8 @@ fun ScheduleSection(
             initialMinute = currentMin % 60,
             is24Hour = true,
         )
+        var useKeyboardInput by remember(period) { mutableStateOf(false) }
+
         AlertDialog(
             onDismissRequest = { editingPeriod = null },
             title = {
@@ -241,8 +243,21 @@ fun ScheduleSection(
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    TimePicker(state = pickerState)
+                    if (useKeyboardInput) {
+                        androidx.compose.material3.TimeInput(state = pickerState)
+                    } else {
+                        TimePicker(state = pickerState)
+                    }
+                    TextButton(
+                        onClick = { useKeyboardInput = !useKeyboardInput },
+                        modifier = Modifier.testTag("time_picker_mode_toggle"),
+                    ) {
+                        Text(
+                            if (useKeyboardInput) "Переключить на циферблат" else "Ввести с клавиатуры"
+                        )
+                    }
                 }
             },
             confirmButton = {

@@ -79,9 +79,11 @@ fun PreviewConfirmScreen(
     onConfirmInstallClick: () -> Unit,
 ) {
     val (activePeriod, activeBitmap) = uiState.bitmapForHour(uiState.previewHour)
-    val hourInt = uiState.previewHour.toInt().coerceIn(0, 23)
-    val minuteInt = ((uiState.previewHour - hourInt) * 60).toInt().coerceIn(0, 59)
+    val totalMin = kotlin.math.round(uiState.previewHour * 60f).toInt().coerceIn(0, 24 * 60 - 1)
+    val hourInt = totalMin / 60
+    val minuteInt = totalMin % 60
     val formattedTime = String.format(Locale.getDefault(), "%02d:%02d", hourInt, minuteInt)
+    val isUsingFallbackDay = activePeriod !in uiState.configuredPeriods
     val scrollState = rememberScrollState()
 
     Box(
@@ -251,9 +253,13 @@ fun PreviewConfirmScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
-                            text = activePeriod.titleRu,
+                            text = if (isUsingFallbackDay) {
+                                "${activePeriod.titleRu} • базовая дневная"
+                            } else {
+                                activePeriod.titleRu
+                            },
                             style = MaterialTheme.typography.labelMedium,
-                            color = Color.White.copy(alpha = 0.9f),
+                            color = if (isUsingFallbackDay) activePeriod.accent else Color.White.copy(alpha = 0.9f),
                         )
                         Text(
                             text = formattedTime,
@@ -404,7 +410,7 @@ fun PreviewConfirmScreen(
                     Slider(
                         value = uiState.previewHour,
                         onValueChange = onHourChanged,
-                        valueRange = 0f..23.9f,
+                        valueRange = 0f..23.98f,
                         colors = SliderDefaults.colors(
                             thumbColor = activePeriod.accent,
                             activeTrackColor = activePeriod.accent,
