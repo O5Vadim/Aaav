@@ -7,10 +7,12 @@ import android.app.WallpaperManager
 import android.graphics.Bitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.SolarScheduleService
 import com.example.data.WallpaperAiRepository
 import com.example.data.WallpaperStorage
 import com.example.model.AiWallpaperVariant
 import com.example.model.AppScreen
+import com.example.model.PeriodSchedule
 import com.example.model.TimePeriod
 import com.example.model.WallpaperStyle
 import com.example.model.WallpaperTarget
@@ -45,6 +47,11 @@ data class ChronoWallUiState(
     val showWhereToSetSheet: Boolean = false,
     val isApplyingWallpaper: Boolean = false,
     val lastAppliedTarget: WallpaperTarget? = null,
+    val schedule: PeriodSchedule = PeriodSchedule(),
+    val useGpsSolar: Boolean = false,
+    val isFetchingSolar: Boolean = false,
+    val solarSummary: String? = null,
+    val solarError: String? = null,
     val statusMessage: String? = null,
     val isStatusError: Boolean = false,
 ) {
@@ -59,7 +66,8 @@ data class ChronoWallUiState(
 
     fun bitmapForHour(hourFloat: Float): Pair<TimePeriod, Bitmap?> {
         val hour = hourFloat.toInt().coerceIn(0, 23)
-        val period = TimePeriod.fromHour(hour)
+        val minute = ((hourFloat - hour) * 60f).toInt().coerceIn(0, 59)
+        val period = schedule.periodAt(hour, minute)
         wallpapersByPeriod[period]?.let { return period to it }
         return TimePeriod.DAY to wallpapersByPeriod[TimePeriod.DAY]
     }
@@ -69,6 +77,7 @@ class ChronoWallViewModel(application: Application) : AndroidViewModel(applicati
 
     private val storage = WallpaperStorage(application.applicationContext)
     private val aiRepository = WallpaperAiRepository()
+    private val solarService = SolarScheduleService(application.applicationContext)
 
     private val _uiState = MutableStateFlow(ChronoWallUiState())
     val uiState: StateFlow<ChronoWallUiState> = _uiState.asStateFlow()
@@ -84,6 +93,9 @@ class ChronoWallViewModel(application: Application) : AndroidViewModel(applicati
             val loaded = storage.loadAllWallpapers()
             val customs = TimePeriod.entries.filter { storage.hasCustomWallpaper(it) }.toSet()
             val lastTarget = storage.getLastAppliedTarget()
+            val savedSchedule = storage.loadSchedule()
+            val savedUseGps = storage.isUseGpsSolar()
+            val savedSummary = storage.getLastSolarSummary()
             val firstEmpty = listOf(TimePeriod.NIGHT, TimePeriod.EVENING, TimePeriod.MORNING, TimePeriod.DAY)
                 .firstOrNull { it !in loaded.keys } ?: TimePeriod.NIGHT
             _uiState.update { state ->
@@ -92,8 +104,108 @@ class ChronoWallViewModel(application: Application) : AndroidViewModel(applicati
                     customPeriods = customs,
                     targetGenerationPeriod = firstEmpty,
                     lastAppliedTarget = lastTarget,
+                    schedule = savedSchedule,
+                    useGpsSolar = savedUseGps,
+                    solarSummary = savedSummary,
                 )
             }
+        }
+    }
+
+    /**
+     * Updates the start time for switching to [period] and disables auto GPS override.
+     */
+    fun updatePeriodStartTime(period: TimePeriod, hour: Int, minute: Int) {
+        val updated = _uiState.value.schedule.withStartMinutes(period, hour * 60 + minute)
+        storage.saveSchedule(updated)
+        storage.setUseGpsSolar(false)
+        _uiState.update {
+            it.copy(
+                schedule = updated,
+                useGpsSolar = false,
+                solarError = null,
+                statusMessage = "Время «${period.titleRu}» изменено на ${PeriodSchedule.formatTime(hour * 60 + minute)}",
+                isStatusError = false,
+            )
+        }
+    }
+
+    /**
+     * Turns off GPS solar auto-schedule.
+     */
+    fun disableGpsSolar() {
+        storage.setUseGpsSolar(false)
+        _uiState.update {
+            it.copy(
+                useGpsSolar = false,
+                isFetchingSolar = false,
+                solarError = null,
+            )
+        }
+    }
+
+    /**
+     * Enables GPS-only location lookup and fetches real sunrise/sunset times over the internet.
+     * Caller must ensure `ACCESS_FINE_LOCATION` permission is granted first.
+     */
+    fun enableAndFetchSolarFromGps() {
+        storage.setUseGpsSolar(true)
+        _uiState.update {
+            it.copy(
+                useGpsSolar = true,
+                isFetchingSolar = true,
+                solarError = null,
+            )
+        }
+
+        viewModelScope.launch {
+            val location = solarService.getGpsLocationOnly()
+            if (location == null) {
+                _uiState.update {
+                    it.copy(
+                        isFetchingSolar = false,
+                        solarError = "Не удалось получить GPS-координаты. Проверьте, что геолокация (GPS) включена, и выйдите ближе к окну.",
+                    )
+                }
+                return@launch
+            }
+
+            val result = solarService.fetchSolarSchedule(location.latitude, location.longitude)
+            result.fold(
+                onSuccess = { solar ->
+                    storage.saveSchedule(solar.schedule)
+                    storage.setLastSolarSummary(solar.summaryRu)
+                    _uiState.update {
+                        it.copy(
+                            schedule = solar.schedule,
+                            isFetchingSolar = false,
+                            solarSummary = solar.summaryRu,
+                            solarError = null,
+                            statusMessage = "Расписание обновлено по GPS и восходу/закату",
+                            isStatusError = false,
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            isFetchingSolar = false,
+                            solarError = "Ошибка загрузки времени суток: ${err.localizedMessage ?: "нет соединения"}",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun reportLocationPermissionDenied() {
+        storage.setUseGpsSolar(false)
+        _uiState.update {
+            it.copy(
+                useGpsSolar = false,
+                isFetchingSolar = false,
+                solarError = "Нужно разрешение на геолокацию (GPS), чтобы автоматически рассчитывать день и ночь.",
+            )
         }
     }
 

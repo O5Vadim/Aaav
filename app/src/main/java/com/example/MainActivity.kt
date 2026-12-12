@@ -1,6 +1,8 @@
 package com.example
 
+import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -29,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.configureAppCheck
@@ -66,6 +69,39 @@ class MainActivity : ComponentActivity() {
                     if (uri != null) {
                         vm.importUserPhoto(uri, pendingPickPeriod)
                     }
+                }
+
+                // Runtime GPS location permission launcher (for GPS-only sunrise/sunset lookup)
+                val locationPermissionLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.RequestMultiplePermissions()
+                ) { grants ->
+                    val fineGranted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true
+                    if (fineGranted) {
+                        vm.enableAndFetchSolarFromGps()
+                    } else {
+                        vm.reportLocationPermissionDenied()
+                    }
+                }
+
+                fun requestGpsSolar() {
+                    val hasFine = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (hasFine) {
+                        vm.enableAndFetchSolarFromGps()
+                    } else {
+                        locationPermissionLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION,
+                            )
+                        )
+                    }
+                }
+
+                fun onToggleGpsSolar(enabled: Boolean) {
+                    if (enabled) requestGpsSolar() else vm.disableGpsSolar()
                 }
 
                 fun launchPhotoPicker(period: TimePeriod) {
@@ -137,6 +173,9 @@ class MainActivity : ComponentActivity() {
                                     onHourChanged = vm::updatePreviewHour,
                                     onToggleLockScreen = vm::togglePreviewMode,
                                     onPickPhotoForPeriod = ::launchPhotoPicker,
+                                    onToggleGpsSolar = ::onToggleGpsSolar,
+                                    onRefreshSolar = ::requestGpsSolar,
+                                    onUpdatePeriodTime = vm::updatePeriodStartTime,
                                     onConfirmInstallClick = vm::openWhereToSetSheet,
                                 )
                             }

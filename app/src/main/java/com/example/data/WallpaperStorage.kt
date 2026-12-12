@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.util.Log
 import com.example.R
+import com.example.model.PeriodSchedule
 import com.example.model.TimePeriod
 import com.example.model.WallpaperTarget
 import java.io.File
@@ -21,6 +22,12 @@ private const val KEY_SELECTED_TARGET = "selected_target"
 private const val KEY_WALLPAPER_APPLIED = "wallpaper_applied"
 private const val KEY_LAST_APPLIED_TIME = "last_applied_time"
 private const val KEY_SCHEDULE_VERSION = "schedule_version"
+private const val KEY_MORNING_MIN = "morning_start_min"
+private const val KEY_DAY_MIN = "day_start_min"
+private const val KEY_EVENING_MIN = "evening_start_min"
+private const val KEY_NIGHT_MIN = "night_start_min"
+private const val KEY_USE_GPS_SOLAR = "use_gps_solar"
+private const val KEY_LAST_SOLAR_SUMMARY = "last_solar_summary"
 private const val WALLPAPER_DIR = "chronowalls"
 
 class WallpaperStorage(private val context: Context) {
@@ -180,38 +187,68 @@ class WallpaperStorage(private val context: Context) {
     }
 
     /**
+     * Loads the saved custom or GPS-solar [PeriodSchedule].
+     */
+    fun loadSchedule(): PeriodSchedule {
+        return PeriodSchedule(
+            morningStartMin = prefs.getInt(KEY_MORNING_MIN, 6 * 60),
+            dayStartMin = prefs.getInt(KEY_DAY_MIN, 11 * 60),
+            eveningStartMin = prefs.getInt(KEY_EVENING_MIN, 17 * 60),
+            nightStartMin = prefs.getInt(KEY_NIGHT_MIN, 22 * 60),
+        )
+    }
+
+    fun saveSchedule(schedule: PeriodSchedule) {
+        prefs.edit()
+            .putInt(KEY_MORNING_MIN, schedule.morningStartMin)
+            .putInt(KEY_DAY_MIN, schedule.dayStartMin)
+            .putInt(KEY_EVENING_MIN, schedule.eveningStartMin)
+            .putInt(KEY_NIGHT_MIN, schedule.nightStartMin)
+            .putLong(KEY_SCHEDULE_VERSION, System.currentTimeMillis())
+            .apply()
+    }
+
+    fun isUseGpsSolar(): Boolean = prefs.getBoolean(KEY_USE_GPS_SOLAR, false)
+
+    fun setUseGpsSolar(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_USE_GPS_SOLAR, enabled).apply()
+    }
+
+    fun getLastSolarSummary(): String? = prefs.getString(KEY_LAST_SOLAR_SUMMARY, null)
+
+    fun setLastSolarSummary(summary: String?) {
+        prefs.edit().putString(KEY_LAST_SOLAR_SUMMARY, summary).apply()
+    }
+
+    /**
      * Resolves primary and blend wallpaper + blend factor (0f..1f) for smooth live transitions
-     * around sunrise/sunset boundaries based on real system hour & minute.
+     * around the user's custom OR GPS-solar boundary times.
      */
     fun resolveBlendedForTime(hour: Int, minute: Int): Triple<Bitmap, Bitmap, Float> {
-        val t = (hour.coerceIn(0, 23) + minute.coerceIn(0, 59) / 60f)
-        // Transition windows of 1 hour centered on boundaries: 6:00, 11:00, 17:00, 22:00
-        return when {
-            t in 5.5f..6.5f -> Triple(
-                resolveWallpaperForPeriod(TimePeriod.NIGHT).second,
-                resolveWallpaperForPeriod(TimePeriod.MORNING).second,
-                ((t - 5.5f) / 1.0f).coerceIn(0f, 1f),
-            )
-            t in 10.5f..11.5f -> Triple(
-                resolveWallpaperForPeriod(TimePeriod.MORNING).second,
-                resolveWallpaperForPeriod(TimePeriod.DAY).second,
-                ((t - 10.5f) / 1.0f).coerceIn(0f, 1f),
-            )
-            t in 16.5f..17.5f -> Triple(
-                resolveWallpaperForPeriod(TimePeriod.DAY).second,
-                resolveWallpaperForPeriod(TimePeriod.EVENING).second,
-                ((t - 16.5f) / 1.0f).coerceIn(0f, 1f),
-            )
-            t in 21.5f..22.5f -> Triple(
-                resolveWallpaperForPeriod(TimePeriod.EVENING).second,
-                resolveWallpaperForPeriod(TimePeriod.NIGHT).second,
-                ((t - 21.5f) / 1.0f).coerceIn(0f, 1f),
-            )
-            else -> {
-                val bmp = resolveWallpaperForHour(hour).second
-                Triple(bmp, bmp, 0f)
+        val schedule = loadSchedule()
+        val nowMin = hour.coerceIn(0, 23) * 60 + minute.coerceIn(0, 59)
+        val boundaries = schedule.sortedBoundaries()
+        val transitionHalfMin = 20 // 40-minute smooth crossfade centered on each switch time
+
+        for (i in boundaries.indices) {
+            val (nextPeriod, startMin) = boundaries[i]
+            val prevPeriod = boundaries[(i - 1 + boundaries.size) % boundaries.size].first
+            var diff = nowMin - startMin
+            if (diff < -720) diff += 1440
+            if (diff > 720) diff -= 1440
+            if (diff in -transitionHalfMin..transitionHalfMin) {
+                val alpha = ((diff + transitionHalfMin).toFloat() / (transitionHalfMin * 2f)).coerceIn(0f, 1f)
+                return Triple(
+                    resolveWallpaperForPeriod(prevPeriod).second,
+                    resolveWallpaperForPeriod(nextPeriod).second,
+                    alpha,
+                )
             }
         }
+
+        val activePeriod = schedule.periodAt(hour, minute)
+        val bmp = resolveWallpaperForPeriod(activePeriod).second
+        return Triple(bmp, bmp, 0f)
     }
 
     private fun resolveWallpaperForPeriod(requested: TimePeriod): Pair<TimePeriod, Bitmap> {
@@ -234,10 +271,10 @@ class WallpaperStorage(private val context: Context) {
     }
 
     /**
-     * Resolves the best matching wallpaper for a given hour of day (0..23).
+     * Resolves the best matching wallpaper for a given hour and minute using saved schedule.
      */
-    fun resolveWallpaperForHour(hour: Int): Pair<TimePeriod, Bitmap> {
-        return resolveWallpaperForPeriod(TimePeriod.fromHour(hour))
+    fun resolveWallpaperForHour(hour: Int, minute: Int = 0): Pair<TimePeriod, Bitmap> {
+        return resolveWallpaperForPeriod(loadSchedule().periodAt(hour, minute))
     }
 
     /**

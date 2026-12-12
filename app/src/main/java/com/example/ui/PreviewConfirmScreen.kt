@@ -73,6 +73,9 @@ fun PreviewConfirmScreen(
     onHourChanged: (Float) -> Unit,
     onToggleLockScreen: (Boolean) -> Unit,
     onPickPhotoForPeriod: (TimePeriod) -> Unit,
+    onToggleGpsSolar: (Boolean) -> Unit,
+    onRefreshSolar: () -> Unit,
+    onUpdatePeriodTime: (TimePeriod, Int, Int) -> Unit,
     onConfirmInstallClick: () -> Unit,
 ) {
     val (activePeriod, activeBitmap) = uiState.bitmapForHour(uiState.previewHour)
@@ -415,8 +418,9 @@ fun PreviewConfirmScreen(
                     ) {
                         TimePeriod.entries.forEach { period ->
                             val hasCustom = period in uiState.configuredPeriods
+                            val startMin = uiState.schedule.startMinutesFor(period)
                             Surface(
-                                onClick = { onHourChanged(period.defaultHour + period.defaultMinute / 60f) },
+                                onClick = { onHourChanged(startMin / 60f) },
                                 shape = RoundedCornerShape(10.dp),
                                 color = if (period == activePeriod) {
                                     period.accent.copy(alpha = 0.22f)
@@ -440,6 +444,18 @@ fun PreviewConfirmScreen(
                     }
                 }
             }
+
+            // Custom switch times & GPS-only solar schedule toggle
+            ScheduleSection(
+                schedule = uiState.schedule,
+                useGpsSolar = uiState.useGpsSolar,
+                isFetchingSolar = uiState.isFetchingSolar,
+                solarSummary = uiState.solarSummary,
+                solarError = uiState.solarError,
+                onToggleGpsSolar = onToggleGpsSolar,
+                onRefreshSolar = onRefreshSolar,
+                onUpdatePeriodTime = onUpdatePeriodTime,
+            )
 
             // Quick gallery photo override for the active preview period
             OutlinedButton(
