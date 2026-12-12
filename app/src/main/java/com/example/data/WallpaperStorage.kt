@@ -4,6 +4,9 @@ import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
+import android.net.Uri
 import android.os.Build
 import android.util.Log
 import com.example.R
@@ -17,6 +20,7 @@ private const val PREFS_NAME = "chronowall_prefs"
 private const val KEY_SELECTED_TARGET = "selected_target"
 private const val KEY_WALLPAPER_APPLIED = "wallpaper_applied"
 private const val KEY_LAST_APPLIED_TIME = "last_applied_time"
+private const val KEY_SCHEDULE_VERSION = "schedule_version"
 private const val WALLPAPER_DIR = "chronowalls"
 
 class WallpaperStorage(private val context: Context) {
@@ -34,8 +38,79 @@ class WallpaperStorage(private val context: Context) {
     }
 
     /**
+     * Safely decodes a user-selected gallery image via zero-permission Photo Picker Uri,
+     * downscales to [maxDimension] to prevent OOM, and applies EXIF orientation correction.
+     */
+    fun decodeUserPhoto(uri: Uri, maxDimension: Int = 1600): Bitmap? {
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, bounds)
+            }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+            var sampleSize = 1
+            while (
+                bounds.outWidth / sampleSize > maxDimension * 1.5f ||
+                bounds.outHeight / sampleSize > maxDimension * 1.5f
+            ) {
+                sampleSize *= 2
+            }
+
+            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            val decoded = context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, decodeOpts)
+            } ?: return null
+
+            val rotation = readExifRotation(uri)
+            val rotated = if (rotation != 0f) {
+                val matrix = Matrix().apply { postRotate(rotation) }
+                Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
+            } else {
+                decoded
+            }
+
+            val largest = maxOf(rotated.width, rotated.height)
+            if (largest > maxDimension) {
+                val scale = maxDimension.toFloat() / largest.toFloat()
+                Bitmap.createScaledBitmap(
+                    rotated,
+                    (rotated.width * scale).toInt().coerceAtLeast(1),
+                    (rotated.height * scale).toInt().coerceAtLeast(1),
+                    true,
+                )
+            } else {
+                rotated
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to decode user photo from $uri", e)
+            null
+        }
+    }
+
+    private fun readExifRotation(uri: Uri): Float {
+        return try {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                val exif = ExifInterface(stream)
+                when (
+                    exif.getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION,
+                        ExifInterface.ORIENTATION_NORMAL,
+                    )
+                ) {
+                    ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                    ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                    ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                    else -> 0f
+                }
+            } ?: 0f
+        } catch (_: Exception) {
+            0f
+        }
+    }
+
+    /**
      * Returns saved custom wallpaper bitmap for [period], or null if not yet saved.
-     * Note: Initially only DAY exists (bundled).
      */
     fun loadSavedWallpaper(period: TimePeriod): Bitmap? {
         val file = File(storageDir, "wall_${period.name.lowercase()}.jpg")
@@ -51,18 +126,16 @@ class WallpaperStorage(private val context: Context) {
     }
 
     /**
-     * Returns which periods currently have a wallpaper (DAY is always included initially).
+     * Returns true if the user has saved a custom photo for [period] (including custom DAY).
      */
-    fun getConfiguredPeriods(): Set<TimePeriod> {
-        val set = mutableSetOf(TimePeriod.DAY)
-        TimePeriod.entries.forEach { period ->
-            val file = File(storageDir, "wall_${period.name.lowercase()}.jpg")
-            if (file.exists()) {
-                set.add(period)
-            }
-        }
-        return set
+    fun hasCustomWallpaper(period: TimePeriod): Boolean {
+        return File(storageDir, "wall_${period.name.lowercase()}.jpg").exists()
     }
+
+    /**
+     * Returns version timestamp so live wallpaper reloads immediately after edits.
+     */
+    fun getScheduleVersion(): Long = prefs.getLong(KEY_SCHEDULE_VERSION, 0L)
 
     /**
      * Loads all saved wallpapers into a map (including bundled DAY if not overridden).
@@ -79,7 +152,7 @@ class WallpaperStorage(private val context: Context) {
     }
 
     /**
-     * Persists a selected AI wallpaper bitmap for a given [period].
+     * Persists a selected AI or user-picked wallpaper bitmap for a given [period].
      */
     fun saveWallpaper(period: TimePeriod, bitmap: Bitmap): Boolean {
         return try {
@@ -87,6 +160,7 @@ class WallpaperStorage(private val context: Context) {
             FileOutputStream(file).use { out ->
                 bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out)
             }
+            prefs.edit().putLong(KEY_SCHEDULE_VERSION, System.currentTimeMillis()).apply()
             true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to save wallpaper for $period", e)
@@ -101,23 +175,51 @@ class WallpaperStorage(private val context: Context) {
         val file = File(storageDir, "wall_${period.name.lowercase()}.jpg")
         if (file.exists()) {
             file.delete()
+            prefs.edit().putLong(KEY_SCHEDULE_VERSION, System.currentTimeMillis()).apply()
         }
     }
 
     /**
-     * Resolves the best matching wallpaper for a given hour of day (0..23).
-     * Falls back smoothly to the nearest available wallpaper (initially DAY).
+     * Resolves primary and blend wallpaper + blend factor (0f..1f) for smooth live transitions
+     * around sunrise/sunset boundaries based on real system hour & minute.
      */
-    fun resolveWallpaperForHour(hour: Int): Pair<TimePeriod, Bitmap> {
-        val requested = TimePeriod.fromHour(hour)
+    fun resolveBlendedForTime(hour: Int, minute: Int): Triple<Bitmap, Bitmap, Float> {
+        val t = (hour.coerceIn(0, 23) + minute.coerceIn(0, 59) / 60f)
+        // Transition windows of 1 hour centered on boundaries: 6:00, 11:00, 17:00, 22:00
+        return when {
+            t in 5.5f..6.5f -> Triple(
+                resolveWallpaperForPeriod(TimePeriod.NIGHT).second,
+                resolveWallpaperForPeriod(TimePeriod.MORNING).second,
+                ((t - 5.5f) / 1.0f).coerceIn(0f, 1f),
+            )
+            t in 10.5f..11.5f -> Triple(
+                resolveWallpaperForPeriod(TimePeriod.MORNING).second,
+                resolveWallpaperForPeriod(TimePeriod.DAY).second,
+                ((t - 10.5f) / 1.0f).coerceIn(0f, 1f),
+            )
+            t in 16.5f..17.5f -> Triple(
+                resolveWallpaperForPeriod(TimePeriod.DAY).second,
+                resolveWallpaperForPeriod(TimePeriod.EVENING).second,
+                ((t - 16.5f) / 1.0f).coerceIn(0f, 1f),
+            )
+            t in 21.5f..22.5f -> Triple(
+                resolveWallpaperForPeriod(TimePeriod.EVENING).second,
+                resolveWallpaperForPeriod(TimePeriod.NIGHT).second,
+                ((t - 21.5f) / 1.0f).coerceIn(0f, 1f),
+            )
+            else -> {
+                val bmp = resolveWallpaperForHour(hour).second
+                Triple(bmp, bmp, 0f)
+            }
+        }
+    }
+
+    private fun resolveWallpaperForPeriod(requested: TimePeriod): Pair<TimePeriod, Bitmap> {
         val saved = loadSavedWallpaper(requested)
         if (saved != null) return requested to saved
-
         if (requested == TimePeriod.DAY) {
             return TimePeriod.DAY to loadBundledDayWallpaper()
         }
-
-        // Fallback to any other saved wallpaper before falling back to DAY
         val fallbackOrder = when (requested) {
             TimePeriod.MORNING -> listOf(TimePeriod.DAY, TimePeriod.EVENING, TimePeriod.NIGHT)
             TimePeriod.EVENING -> listOf(TimePeriod.DAY, TimePeriod.MORNING, TimePeriod.NIGHT)
@@ -129,6 +231,13 @@ class WallpaperStorage(private val context: Context) {
             if (candidateBmp != null) return candidate to candidateBmp
         }
         return TimePeriod.DAY to loadBundledDayWallpaper()
+    }
+
+    /**
+     * Resolves the best matching wallpaper for a given hour of day (0..23).
+     */
+    fun resolveWallpaperForHour(hour: Int): Pair<TimePeriod, Bitmap> {
+        return resolveWallpaperForPeriod(TimePeriod.fromHour(hour))
     }
 
     /**
@@ -163,6 +272,4 @@ class WallpaperStorage(private val context: Context) {
         val raw = prefs.getString(KEY_SELECTED_TARGET, null) ?: return null
         return WallpaperTarget.entries.firstOrNull { it.name == raw }
     }
-
-    fun isWallpaperApplied(): Boolean = prefs.getBoolean(KEY_WALLPAPER_APPLIED, false)
 }

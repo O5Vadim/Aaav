@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -44,6 +45,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -70,6 +72,7 @@ fun PreviewConfirmScreen(
     onBack: () -> Unit,
     onHourChanged: (Float) -> Unit,
     onToggleLockScreen: (Boolean) -> Unit,
+    onPickPhotoForPeriod: (TimePeriod) -> Unit,
     onConfirmInstallClick: () -> Unit,
 ) {
     val (activePeriod, activeBitmap) = uiState.bitmapForHour(uiState.previewHour)
@@ -436,6 +439,29 @@ fun PreviewConfirmScreen(
                         }
                     }
                 }
+            }
+
+            // Quick gallery photo override for the active preview period
+            OutlinedButton(
+                onClick = { onPickPhotoForPeriod(activePeriod) },
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, activePeriod.accent.copy(alpha = 0.55f)),
+                contentPadding = PaddingValues(vertical = 13.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("preview_pick_photo_button"),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AddPhotoAlternate,
+                    contentDescription = null,
+                    tint = activePeriod.accent,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Выбрать своё фото для «${activePeriod.titleRu}»",
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
 
             // Final confirmation button -> asks Where to Install!

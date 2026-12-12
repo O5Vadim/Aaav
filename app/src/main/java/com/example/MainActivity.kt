@@ -4,8 +4,11 @@ import android.content.ActivityNotFoundException
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -19,7 +22,9 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -28,6 +33,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.configureAppCheck
 import com.example.model.AppScreen
+import com.example.model.TimePeriod
+import com.example.model.WallpaperTarget
 import com.example.ui.AiResultsScreen
 import com.example.ui.ChronoWallViewModel
 import com.example.ui.HomeScreen
@@ -50,6 +57,23 @@ class MainActivity : ComponentActivity() {
                 val uiState by vm.uiState.collectAsStateWithLifecycle()
                 val context = LocalContext.current
                 val snackbarHostState = remember { SnackbarHostState() }
+
+                // Zero-permission Android Photo Picker
+                var pendingPickPeriod by remember { mutableStateOf(TimePeriod.DAY) }
+                val photoPickerLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.PickVisualMedia()
+                ) { uri ->
+                    if (uri != null) {
+                        vm.importUserPhoto(uri, pendingPickPeriod)
+                    }
+                }
+
+                fun launchPhotoPicker(period: TimePeriod) {
+                    pendingPickPeriod = period
+                    photoPickerLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                }
 
                 // Refresh live system clock every 15 seconds
                 LaunchedEffect(Unit) {
@@ -88,6 +112,8 @@ class MainActivity : ComponentActivity() {
                                     onSelectPeriod = vm::selectGenerationPeriod,
                                     onSelectStyle = vm::selectStyle,
                                     onHintChanged = vm::updateCustomHint,
+                                    onPickPhotoClick = ::launchPhotoPicker,
+                                    onResetPhotoClick = vm::resetPeriodWallpaper,
                                     onGenerateClick = { vm.generateAiVariants() },
                                     onPreviewClick = { vm.navigateTo(AppScreen.PREVIEW_CONFIRM) },
                                 )
@@ -110,6 +136,7 @@ class MainActivity : ComponentActivity() {
                                     onBack = { vm.navigateBack() },
                                     onHourChanged = vm::updatePreviewHour,
                                     onToggleLockScreen = vm::togglePreviewMode,
+                                    onPickPhotoForPeriod = ::launchPhotoPicker,
                                     onConfirmInstallClick = vm::openWhereToSetSheet,
                                 )
                             }
@@ -126,7 +153,7 @@ class MainActivity : ComponentActivity() {
                                 try {
                                     context.startActivity(vm.buildLiveWallpaperChooserIntent())
                                 } catch (_: ActivityNotFoundException) {
-                                    vm.applyWallpaperToTarget(com.example.model.WallpaperTarget.BOTH)
+                                    vm.applyWallpaperToTarget(WallpaperTarget.BOTH)
                                 }
                             },
                         )

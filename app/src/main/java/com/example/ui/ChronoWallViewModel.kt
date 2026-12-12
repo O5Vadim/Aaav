@@ -33,6 +33,7 @@ data class ChronoWallUiState(
     val currentSystemHour: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
     val currentSystemMinute: Int = Calendar.getInstance().get(Calendar.MINUTE),
     val wallpapersByPeriod: Map<TimePeriod, Bitmap> = emptyMap(),
+    val customPeriods: Set<TimePeriod> = emptySet(),
     val targetGenerationPeriod: TimePeriod = TimePeriod.NIGHT,
     val selectedStyle: WallpaperStyle = WallpaperStyle.REALISM,
     val customHint: String = "",
@@ -81,14 +82,82 @@ class ChronoWallViewModel(application: Application) : AndroidViewModel(applicati
     private fun loadInitialState() {
         viewModelScope.launch(Dispatchers.IO) {
             val loaded = storage.loadAllWallpapers()
+            val customs = TimePeriod.entries.filter { storage.hasCustomWallpaper(it) }.toSet()
             val lastTarget = storage.getLastAppliedTarget()
             val firstEmpty = listOf(TimePeriod.NIGHT, TimePeriod.EVENING, TimePeriod.MORNING, TimePeriod.DAY)
                 .firstOrNull { it !in loaded.keys } ?: TimePeriod.NIGHT
             _uiState.update { state ->
                 state.copy(
                     wallpapersByPeriod = loaded,
+                    customPeriods = customs,
                     targetGenerationPeriod = firstEmpty,
                     lastAppliedTarget = lastTarget,
+                )
+            }
+        }
+    }
+
+    /**
+     * Imports a user-selected gallery photo via Android Photo Picker for [period].
+     */
+    fun importUserPhoto(uri: android.net.Uri, period: TimePeriod) {
+        viewModelScope.launch {
+            val bitmap = withContext(Dispatchers.IO) {
+                storage.decodeUserPhoto(uri)
+            }
+            if (bitmap == null) {
+                _uiState.update {
+                    it.copy(
+                        statusMessage = "Не удалось открыть выбранное фото",
+                        isStatusError = true,
+                    )
+                }
+                return@launch
+            }
+            val saved = withContext(Dispatchers.IO) {
+                storage.saveWallpaper(period, bitmap)
+            }
+            _uiState.update { state ->
+                val updatedMap = state.wallpapersByPeriod.toMutableMap().apply { put(period, bitmap) }
+                val updatedCustom = state.customPeriods + period
+                state.copy(
+                    wallpapersByPeriod = updatedMap,
+                    customPeriods = updatedCustom,
+                    targetGenerationPeriod = period,
+                    previewHour = period.defaultHour + period.defaultMinute / 60f,
+                    statusMessage = if (saved) {
+                        "Ваше фото установлено для «${period.titleRu}»"
+                    } else {
+                        "Не удалось сохранить фото"
+                    },
+                    isStatusError = !saved,
+                )
+            }
+        }
+    }
+
+    /**
+     * Resets a period's custom wallpaper (DAY reverts to bundled alpine lake).
+     */
+    fun resetPeriodWallpaper(period: TimePeriod) {
+        viewModelScope.launch {
+            val replacement = withContext(Dispatchers.IO) {
+                storage.clearWallpaper(period)
+                if (period == TimePeriod.DAY) storage.loadBundledDayWallpaper() else null
+            }
+            _uiState.update { state ->
+                val updatedMap = state.wallpapersByPeriod.toMutableMap().apply {
+                    if (replacement != null) put(period, replacement) else remove(period)
+                }
+                state.copy(
+                    wallpapersByPeriod = updatedMap,
+                    customPeriods = state.customPeriods - period,
+                    statusMessage = if (period == TimePeriod.DAY) {
+                        "Возвращена стандартная дневная обоя"
+                    } else {
+                        "Обоя для «${period.titleRu}» сброшена"
+                    },
+                    isStatusError = false,
                 )
             }
         }

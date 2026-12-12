@@ -28,11 +28,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Preview
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.WbTwilight
@@ -73,6 +75,8 @@ fun HomeScreen(
     onSelectPeriod: (TimePeriod) -> Unit,
     onSelectStyle: (WallpaperStyle) -> Unit,
     onHintChanged: (String) -> Unit,
+    onPickPhotoClick: (TimePeriod) -> Unit,
+    onResetPhotoClick: (TimePeriod) -> Unit,
     onGenerateClick: () -> Unit,
     onPreviewClick: () -> Unit,
 ) {
@@ -199,12 +203,14 @@ fun HomeScreen(
                         )
                 )
 
-                // Top status badge
+                // Top status badge + quick gallery picker chip
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Surface(
                         shape = RoundedCornerShape(50),
@@ -217,19 +223,46 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Icon(
-                                imageVector = periodIcon(TimePeriod.DAY),
+                                imageVector = periodIcon(uiState.targetGenerationPeriod),
                                 contentDescription = null,
                                 tint = SunGold,
                                 modifier = Modifier.size(14.dp),
                             )
                             Text(
                                 text = if (uiState.configuredPeriods.size == 1) {
-                                    "1 базовая обоя: Дневная"
+                                    "1 базовая: Дневная"
                                 } else {
                                     "Настроено: ${uiState.configuredPeriods.size} из 4"
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = Color.White,
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = { onPickPhotoClick(uiState.targetGenerationPeriod) },
+                        shape = RoundedCornerShape(50),
+                        color = Color.Black.copy(alpha = 0.62f),
+                        border = BorderStroke(1.dp, SunGold.copy(alpha = 0.6f)),
+                        modifier = Modifier.testTag("hero_pick_photo_button"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AddPhotoAlternate,
+                                contentDescription = "Выбрать своё фото",
+                                tint = SunGold,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Text(
+                                text = "Своё фото",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
                             )
                         }
                     }
@@ -285,6 +318,57 @@ fun HomeScreen(
                             modifier = Modifier.weight(1f),
                             onClick = { onSelectPeriod(period) },
                         )
+                    }
+                }
+
+                // Quick actions for the currently selected period (pick photo from gallery / reset)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = { onPickPhotoClick(uiState.targetGenerationPeriod) },
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, uiState.targetGenerationPeriod.accent.copy(alpha = 0.55f)),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("slot_pick_photo_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AddPhotoAlternate,
+                            contentDescription = null,
+                            tint = uiState.targetGenerationPeriod.accent,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Фото для «${uiState.targetGenerationPeriod.titleRu}»",
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    if (uiState.targetGenerationPeriod in uiState.customPeriods) {
+                        OutlinedButton(
+                            onClick = { onResetPhotoClick(uiState.targetGenerationPeriod) },
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.testTag("slot_reset_photo_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.RestartAlt,
+                                contentDescription = "Сбросить",
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Сброс",
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
                     }
                 }
             }
