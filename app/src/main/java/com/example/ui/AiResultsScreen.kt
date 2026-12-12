@@ -113,13 +113,13 @@ fun AiResultsScreen(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Варианты ИИ: ${period.titleRu}",
+                        text = "Варианты: ${period.titleRu}",
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
                         text = if (uiState.isGenerating) {
-                            "Создаём 3 бесплатных варианта..."
+                            "Подбираем 3 варианта..."
                         } else {
                             "Выберите подходящий вариант и продолжите"
                         },
@@ -238,8 +238,11 @@ private fun AiVariantCard(
                 ShimmerLoadingBox(title = variant.titleRu, accent = accent)
             }
             variant.bitmap != null -> {
+                val imageBmp = androidx.compose.runtime.remember(variant.bitmap) {
+                    variant.bitmap.asImageBitmap()
+                }
                 Image(
-                    bitmap = variant.bitmap.asImageBitmap(),
+                    bitmap = imageBmp,
                     contentDescription = variant.titleRu,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -405,7 +408,7 @@ private fun ShimmerLoadingBox(
                 )
             }
             Text(
-                text = "ИИ переносит сцену в новое освещение",
+                text = "Настраиваем свет и атмосферу сцены",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.65f),
             )

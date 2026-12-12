@@ -128,7 +128,7 @@ fun HomeScreen(
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
-                        text = "Бесплатная генерация по времени суток",
+                        text = "Обои, которые живут по времени",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -174,8 +174,11 @@ fun HomeScreen(
                     .testTag("hero_wallpaper_card"),
             ) {
                 if (heroBitmap != null) {
+                    val heroImage = androidx.compose.runtime.remember(heroBitmap) {
+                        heroBitmap.asImageBitmap()
+                    }
                     Image(
-                        bitmap = heroBitmap.asImageBitmap(),
+                        bitmap = heroImage,
                         contentDescription = "Текущие обои",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
@@ -297,7 +300,7 @@ fun HomeScreen(
             // 4-Slot Time-of-Day Timeline Selector
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Выберите время суток для ИИ-вариантов",
+                    text = "Время суток",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
@@ -417,8 +420,8 @@ fun HomeScreen(
             OutlinedTextField(
                 value = uiState.customHint,
                 onValueChange = onHintChanged,
-                label = { Text("Пожелание к ИИ (необязательно)") },
-                placeholder = { Text("Например: северное сияние, больше облаков") },
+                label = { Text("Детали (по желанию)") },
+                placeholder = { Text("Например: мягкий туман или звёздное небо") },
                 singleLine = true,
                 shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -432,7 +435,7 @@ fun HomeScreen(
                     .testTag("custom_hint_input"),
             )
 
-            // Primary AI generation CTA
+            // Primary CTA
             Button(
                 onClick = onGenerateClick,
                 shape = RoundedCornerShape(20.dp),
@@ -452,9 +455,11 @@ fun HomeScreen(
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "Создать 3 варианта: ${uiState.targetGenerationPeriod.titleRu}",
+                    text = "Подобрать варианты: ${uiState.targetGenerationPeriod.titleRu}",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 

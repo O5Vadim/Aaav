@@ -11,7 +11,9 @@ import android.graphics.Rect
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
 import com.example.data.WallpaperStorage
+import com.example.model.TimePeriod
 import java.util.Calendar
+import kotlin.math.abs
 
 class TimeOfDayWallpaperService : WallpaperService() {
 
@@ -23,18 +25,22 @@ class TimeOfDayWallpaperService : WallpaperService() {
         private val basePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val blendPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private var receiverRegistered = false
+
+        // In-memory cache to avoid decoding JPEG files from disk every minute on ACTION_TIME_TICK
         private var cachedVersion = -1L
+        private var cachedBitmaps: Map<TimePeriod, Bitmap> = emptyMap()
+        private var lastDrawnKey: String? = null
 
         private val timeReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
-                drawCurrentFrame()
+                drawCurrentFrame(force = false)
             }
         }
 
         override fun onVisibilityChanged(visible: Boolean) {
             if (visible) {
                 registerTimeReceiver()
-                drawCurrentFrame()
+                drawCurrentFrame(force = true)
             } else {
                 unregisterTimeReceiver()
             }
@@ -47,7 +53,7 @@ class TimeOfDayWallpaperService : WallpaperService() {
             height: Int,
         ) {
             super.onSurfaceChanged(holder, format, width, height)
-            drawCurrentFrame()
+            drawCurrentFrame(force = true)
         }
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
@@ -57,6 +63,7 @@ class TimeOfDayWallpaperService : WallpaperService() {
 
         override fun onDestroy() {
             unregisterTimeReceiver()
+            cachedBitmaps = emptyMap()
             super.onDestroy()
         }
 
@@ -80,16 +87,58 @@ class TimeOfDayWallpaperService : WallpaperService() {
             receiverRegistered = false
         }
 
-        private fun drawCurrentFrame() {
+        private fun ensureCacheLoaded() {
+            val latestVersion = storage.getScheduleVersion()
+            if (latestVersion != cachedVersion || cachedBitmaps.isEmpty()) {
+                cachedBitmaps = storage.loadAllWallpapers()
+                cachedVersion = latestVersion
+                lastDrawnKey = null
+            }
+        }
+
+        private fun bitmapFor(period: TimePeriod): Bitmap? {
+            cachedBitmaps[period]?.let { return it }
+            return cachedBitmaps[TimePeriod.DAY]
+        }
+
+        private fun drawCurrentFrame(force: Boolean) {
             val holder = surfaceHolder ?: return
+            ensureCacheLoaded()
+            val schedule = storage.loadSchedule()
+
+            val cal = Calendar.getInstance()
+            val nowMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+            val boundaries = schedule.sortedBoundaries()
+            val transitionHalfMin = 20
+
+            var fromPeriod: TimePeriod = schedule.periodAt(nowMin / 60, nowMin % 60)
+            var toPeriod: TimePeriod = fromPeriod
+            var blendAlpha = 0f
+
+            for (i in boundaries.indices) {
+                val (nextP, startMin) = boundaries[i]
+                val prevP = boundaries[(i - 1 + boundaries.size) % boundaries.size].first
+                var diff = nowMin - startMin
+                if (diff < -720) diff += 1440
+                if (diff > 720) diff -= 1440
+                if (diff in -transitionHalfMin..transitionHalfMin) {
+                    fromPeriod = prevP
+                    toPeriod = nextP
+                    blendAlpha = ((diff + transitionHalfMin).toFloat() / (transitionHalfMin * 2f)).coerceIn(0f, 1f)
+                    break
+                }
+            }
+
+            // Skip redrawing when the exact same frame is already on screen (saves battery)
+            val alphaBucket = (blendAlpha * 20f).toInt()
+            val frameKey = "$cachedVersion:${fromPeriod.name}:${toPeriod.name}:$alphaBucket"
+            if (!force && frameKey == lastDrawnKey) return
+
+            val fromBmp = bitmapFor(fromPeriod) ?: return
+            val toBmp = bitmapFor(toPeriod) ?: fromBmp
+
             var canvas: Canvas? = null
             try {
-                cachedVersion = storage.getScheduleVersion()
-                val cal = Calendar.getInstance()
-                val hour = cal.get(Calendar.HOUR_OF_DAY)
-                val minute = cal.get(Calendar.MINUTE)
-                val (fromBmp, toBmp, blendAlpha) = storage.resolveBlendedForTime(hour, minute)
-
                 canvas = holder.lockCanvas() ?: return
                 val viewW = canvas.width
                 val viewH = canvas.height
@@ -97,10 +146,11 @@ class TimeOfDayWallpaperService : WallpaperService() {
                 basePaint.alpha = 255
                 drawCenterCrop(canvas, fromBmp, viewW, viewH, basePaint)
 
-                if (blendAlpha > 0.01f && fromBmp !== toBmp) {
+                if (abs(blendAlpha) > 0.01f && fromBmp !== toBmp) {
                     blendPaint.alpha = (blendAlpha * 255f).toInt().coerceIn(0, 255)
                     drawCenterCrop(canvas, toBmp, viewW, viewH, blendPaint)
                 }
+                lastDrawnKey = frameKey
             } finally {
                 if (canvas != null) {
                     try {

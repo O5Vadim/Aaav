@@ -203,8 +203,11 @@ fun PreviewConfirmScreen(
                     label = "wallpaperPreviewCrossfade",
                 ) { bmp ->
                     if (bmp != null) {
+                        val imageBmp = androidx.compose.runtime.remember(bmp) {
+                            bmp.asImageBitmap()
+                        }
                         Image(
-                            bitmap = bmp.asImageBitmap(),
+                            bitmap = imageBmp,
                             contentDescription = "Предпросмотр обоев",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
