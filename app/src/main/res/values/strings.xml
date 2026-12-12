@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">ХроноОбои</string>
+    <string name="live_wallpaper_description">Автоматически меняет обои в зависимости от системного времени суток</string>
+</resources>

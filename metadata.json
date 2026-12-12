@@ -1,0 +1,6 @@
+{
+  "name": "ХроноОбои",
+  "description": "Живые обои по времени суток с генерацией вариантов через ИИ, предпросмотром и установкой на экран блокировки, рабочий стол или оба экрана.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
