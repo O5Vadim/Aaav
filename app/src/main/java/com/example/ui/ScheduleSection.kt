@@ -58,7 +58,7 @@ fun ScheduleSection(
     var editingPeriod by remember { mutableStateOf<TimePeriod?>(null) }
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
         modifier = modifier.fillMaxWidth(),
@@ -86,7 +86,7 @@ fun ScheduleSection(
 
             // Checkbox toggle: GPS-only location + internet sunrise/sunset lookup
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(8.dp),
                 color = if (useGpsSolar) {
                     MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
                 } else {
@@ -289,7 +289,7 @@ private fun ScheduleTimeChip(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(6.dp),
         color = period.accent.copy(alpha = 0.12f),
         border = BorderStroke(1.dp, period.accent.copy(alpha = 0.4f)),
         modifier = modifier.testTag("schedule_chip_${period.name.lowercase()}"),

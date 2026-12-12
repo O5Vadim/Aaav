@@ -33,10 +33,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -176,7 +176,7 @@ fun AiResultsScreen(
                     Button(
                         onClick = onConfirmSelection,
                         enabled = canProceed,
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(8.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = period.accent,
                             contentColor = Color(0xFF0A0F1D),
@@ -222,12 +222,12 @@ private fun AiVariantCard(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1.18f)
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .border(
-                width = if (isSelected) 3.dp else 1.dp,
+                width = if (isSelected) 2.5.dp else 1.dp,
                 color = borderColor,
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(10.dp),
             )
             .clickable(enabled = variant.bitmap != null, onClick = onSelect)
             .testTag("ai_variant_card_${variant.id}"),
@@ -396,19 +396,19 @@ private fun ShimmerLoadingBox(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.AutoAwesome,
+                    imageVector = Icons.Rounded.Tune,
                     contentDescription = null,
                     tint = accent,
                     modifier = Modifier.size(16.dp),
                 )
                 Text(
-                    text = "Создаётся «$title»...",
+                    text = "Готовим «$title»...",
                     style = MaterialTheme.typography.titleMedium,
                     color = Color.White,
                 )
             }
             Text(
-                text = "Настраиваем свет и атмосферу сцены",
+                text = "Применение цветокоррекции и света",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.65f),
             )

@@ -18,9 +18,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesomeMotion
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,7 +55,7 @@ fun WhereToSetSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
     ) {
         Column(
             modifier = Modifier
@@ -125,14 +125,14 @@ fun WhereToSetSheet(
 
                 OutlinedButton(
                     onClick = onLaunchLiveWallpaperPicker,
-                    shape = RoundedCornerShape(18.dp),
-                    contentPadding = PaddingValues(vertical = 14.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(vertical = 13.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("launch_live_wallpaper_button"),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.AutoAwesomeMotion,
+                        imageVector = Icons.Rounded.Schedule,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )
@@ -159,7 +159,7 @@ private fun TargetOptionCard(
     onClick: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(8.dp),
         color = if (highlighted) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
         } else {

@@ -188,11 +188,11 @@ fun PreviewConfirmScreen(
                 modifier = Modifier
                     .width(236.dp)
                     .aspectRatio(9f / 17.2f)
-                    .clip(RoundedCornerShape(34.dp))
+                    .clip(RoundedCornerShape(18.dp))
                     .border(
-                        width = 4.dp,
+                        width = 3.dp,
                         color = Color(0xFF28344E),
-                        shape = RoundedCornerShape(34.dp),
+                        shape = RoundedCornerShape(18.dp),
                     )
                     .background(Color.Black)
                     .testTag("phone_preview_mockup"),
@@ -384,7 +384,7 @@ fun PreviewConfirmScreen(
 
             // Interactive 24-hour time slider
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(10.dp),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
                 modifier = Modifier.fillMaxWidth(),
@@ -469,7 +469,7 @@ fun PreviewConfirmScreen(
             // Quick gallery photo override for the active preview period
             OutlinedButton(
                 onClick = { onPickPhotoForPeriod(activePeriod) },
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(8.dp),
                 border = BorderStroke(1.dp, activePeriod.accent.copy(alpha = 0.55f)),
                 contentPadding = PaddingValues(vertical = 13.dp),
                 modifier = Modifier
@@ -492,7 +492,7 @@ fun PreviewConfirmScreen(
             // Final confirmation button -> asks Where to Install!
             Button(
                 onClick = onConfirmInstallClick,
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = activePeriod.accent,
                     contentColor = Color(0xFF0A0F1D),

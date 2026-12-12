@@ -29,10 +29,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.NightsStay
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Preview
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
@@ -135,12 +135,12 @@ fun HomeScreen(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(50),
+                    shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
                     border = BorderStroke(1.dp, activePeriod.accent.copy(alpha = 0.45f)),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
@@ -159,16 +159,16 @@ fun HomeScreen(
                 }
             }
 
-            // Hero phone preview card (initially showing only the single daytime wallpaper)
+            // Hero phone preview card
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(290.dp)
-                    .clip(RoundedCornerShape(28.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .border(
-                        width = 1.5.dp,
+                        width = 1.dp,
                         color = uiState.targetGenerationPeriod.accent.copy(alpha = 0.55f),
-                        shape = RoundedCornerShape(28.dp),
+                        shape = RoundedCornerShape(10.dp),
                     )
                     .clickable { onPreviewClick() }
                     .testTag("hero_wallpaper_card"),
@@ -216,12 +216,12 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(50),
-                        color = Color.Black.copy(alpha = 0.55f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
+                        shape = RoundedCornerShape(6.dp),
+                        color = Color.Black.copy(alpha = 0.6f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
@@ -235,7 +235,7 @@ fun HomeScreen(
                                 text = if (uiState.configuredPeriods.size == 1) {
                                     "1 базовая: Дневная"
                                 } else {
-                                    "Настроено: ${uiState.configuredPeriods.size} из 4"
+                                    "Готово: ${uiState.configuredPeriods.size} из 4"
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = Color.White,
@@ -245,9 +245,9 @@ fun HomeScreen(
 
                     Surface(
                         onClick = { onPickPhotoClick(uiState.targetGenerationPeriod) },
-                        shape = RoundedCornerShape(50),
-                        color = Color.Black.copy(alpha = 0.62f),
-                        border = BorderStroke(1.dp, SunGold.copy(alpha = 0.6f)),
+                        shape = RoundedCornerShape(6.dp),
+                        color = Color.Black.copy(alpha = 0.65f),
+                        border = BorderStroke(1.dp, SunGold.copy(alpha = 0.55f)),
                         modifier = Modifier.testTag("hero_pick_photo_button"),
                     ) {
                         Row(
@@ -331,7 +331,7 @@ fun HomeScreen(
                 ) {
                     OutlinedButton(
                         onClick = { onPickPhotoClick(uiState.targetGenerationPeriod) },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(8.dp),
                         border = BorderStroke(1.dp, uiState.targetGenerationPeriod.accent.copy(alpha = 0.55f)),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         modifier = Modifier
@@ -356,7 +356,7 @@ fun HomeScreen(
                     if (uiState.targetGenerationPeriod in uiState.customPeriods) {
                         OutlinedButton(
                             onClick = { onResetPhotoClick(uiState.targetGenerationPeriod) },
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(8.dp),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             modifier = Modifier.testTag("slot_reset_photo_button"),
@@ -420,10 +420,10 @@ fun HomeScreen(
             OutlinedTextField(
                 value = uiState.customHint,
                 onValueChange = onHintChanged,
-                label = { Text("Детали (по желанию)") },
-                placeholder = { Text("Например: мягкий туман или звёздное небо") },
+                label = { Text("Детали") },
+                placeholder = { Text("Туман, закат, звёзды") },
                 singleLine = true,
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(8.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = uiState.targetGenerationPeriod.accent,
                     unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
@@ -438,26 +438,26 @@ fun HomeScreen(
             // Primary CTA
             Button(
                 onClick = onGenerateClick,
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = uiState.targetGenerationPeriod.accent,
                     contentColor = Color(0xFF0A0F1D),
                 ),
-                contentPadding = PaddingValues(vertical = 16.dp),
+                contentPadding = PaddingValues(vertical = 15.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("generate_ai_button"),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.AutoAwesome,
+                    imageVector = Icons.Rounded.Palette,
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(18.dp),
                 )
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Подобрать варианты: ${uiState.targetGenerationPeriod.titleRu}",
+                    text = "Создать варианты: ${uiState.targetGenerationPeriod.titleRu}",
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -466,9 +466,9 @@ fun HomeScreen(
             // Secondary button to jump to preview & confirm
             OutlinedButton(
                 onClick = onPreviewClick,
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(8.dp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                contentPadding = PaddingValues(vertical = 14.dp),
+                contentPadding = PaddingValues(vertical = 13.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("open_preview_button"),
@@ -493,7 +493,7 @@ fun HomeScreen(
 
             AnimatedVisibility(visible = uiState.lastAppliedTarget != null) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f)),
                     modifier = Modifier.fillMaxWidth(),
@@ -540,15 +540,15 @@ private fun TimePeriodSlotCard(
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(
                 if (isSelected) period.accent.copy(alpha = 0.14f)
                 else MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
             )
             .border(
-                width = if (isSelected) 2.dp else 1.dp,
+                width = if (isSelected) 1.5.dp else 1.dp,
                 color = borderColor,
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(8.dp),
             )
             .clickable(onClick = onClick)
             .padding(6.dp)
@@ -560,7 +560,7 @@ private fun TimePeriodSlotCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(0.72f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(6.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)),
             contentAlignment = Alignment.Center,
         ) {
