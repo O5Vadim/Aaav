@@ -8,6 +8,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
 import com.example.data.WallpaperStorage
@@ -31,6 +33,14 @@ class TimeOfDayWallpaperService : WallpaperService() {
         private var cachedBitmaps: Map<TimePeriod, Bitmap> = emptyMap()
         private var lastDrawnKey: String? = null
 
+        private val handler = Handler(Looper.getMainLooper())
+        private val tickerRunnable = object : Runnable {
+            override fun run() {
+                drawCurrentFrame(force = false)
+                handler.postDelayed(this, 30_000L)
+            }
+        }
+
         private val timeReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 drawCurrentFrame(force = false)
@@ -40,8 +50,11 @@ class TimeOfDayWallpaperService : WallpaperService() {
         override fun onVisibilityChanged(visible: Boolean) {
             if (visible) {
                 registerTimeReceiver()
+                handler.removeCallbacks(tickerRunnable)
                 drawCurrentFrame(force = true)
+                handler.postDelayed(tickerRunnable, 30_000L)
             } else {
+                handler.removeCallbacks(tickerRunnable)
                 unregisterTimeReceiver()
             }
         }
@@ -57,11 +70,13 @@ class TimeOfDayWallpaperService : WallpaperService() {
         }
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
+            handler.removeCallbacks(tickerRunnable)
             unregisterTimeReceiver()
             super.onSurfaceDestroyed(holder)
         }
 
         override fun onDestroy() {
+            handler.removeCallbacks(tickerRunnable)
             unregisterTimeReceiver()
             cachedBitmaps = emptyMap()
             super.onDestroy()

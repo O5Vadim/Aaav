@@ -17,6 +17,7 @@ import com.example.model.TimePeriod
 import com.example.model.WallpaperStyle
 import com.example.model.WallpaperTarget
 import com.example.wallpaper.TimeOfDayWallpaperService
+import com.example.wallpaper.WallpaperAlarmScheduler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -120,6 +121,7 @@ class ChronoWallViewModel(application: Application) : AndroidViewModel(applicati
         val updated = _uiState.value.schedule.withStartMinutes(period, hour * 60 + minute)
         storage.saveSchedule(updated)
         storage.setUseGpsSolar(false)
+        WallpaperAlarmScheduler.scheduleNext(getApplication())
         _uiState.update {
             it.copy(
                 schedule = updated,
@@ -176,6 +178,7 @@ class ChronoWallViewModel(application: Application) : AndroidViewModel(applicati
                 onSuccess = { solar ->
                     storage.saveSchedule(solar.schedule)
                     storage.setLastSolarSummary(solar.summaryRu)
+                    WallpaperAlarmScheduler.scheduleNext(getApplication())
                     _uiState.update {
                         it.copy(
                             schedule = solar.schedule,
@@ -537,12 +540,13 @@ class ChronoWallViewModel(application: Application) : AndroidViewModel(applicati
 
             result.fold(
                 onSuccess = {
+                    WallpaperAlarmScheduler.scheduleNext(getApplication())
                     _uiState.update { state ->
                         state.copy(
                             isApplyingWallpaper = false,
                             showWhereToSetSheet = false,
                             lastAppliedTarget = target,
-                            statusMessage = "Готово! Обои установлены: ${target.titleRu}",
+                            statusMessage = "Установлено с автосменой по расписанию: ${target.titleRu}",
                             isStatusError = false,
                         )
                     }

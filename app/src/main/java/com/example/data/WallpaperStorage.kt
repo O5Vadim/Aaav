@@ -28,6 +28,7 @@ private const val KEY_EVENING_MIN = "evening_start_min"
 private const val KEY_NIGHT_MIN = "night_start_min"
 private const val KEY_USE_GPS_SOLAR = "use_gps_solar"
 private const val KEY_LAST_SOLAR_SUMMARY = "last_solar_summary"
+private const val KEY_AUTO_SWITCH_ENABLED = "auto_switch_enabled"
 private const val WALLPAPER_DIR = "chronowalls"
 
 class WallpaperStorage(private val context: Context) {
@@ -296,6 +297,7 @@ class WallpaperStorage(private val context: Context) {
             prefs.edit()
                 .putString(KEY_SELECTED_TARGET, target.name)
                 .putBoolean(KEY_WALLPAPER_APPLIED, true)
+                .putBoolean(KEY_AUTO_SWITCH_ENABLED, true)
                 .putLong(KEY_LAST_APPLIED_TIME, System.currentTimeMillis())
                 .apply()
             Result.success(Unit)
@@ -303,6 +305,12 @@ class WallpaperStorage(private val context: Context) {
             Log.e(TAG, "Failed to apply wallpaper for target=$target", e)
             Result.failure(e)
         }
+    }
+
+    fun isAutoSwitchEnabled(): Boolean = prefs.getBoolean(KEY_AUTO_SWITCH_ENABLED, false)
+
+    fun setAutoSwitchEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_SWITCH_ENABLED, enabled).apply()
     }
 
     fun getLastAppliedTarget(): WallpaperTarget? {
